@@ -1,0 +1,45 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Vote {
+  id          String   @id @default(uuid())
+  voterId     String   @unique
+  candidateId String
+  region      String
+  timestamp   DateTime @default(now())
+
+  // Note: For partitioning, we will create indices on the individual partitions
+  // via manual SQL migration to handle 40M+ records efficiently.
+  @@index([region])
+}
+
+model VotingMachine {
+  id          String   @id
+  fingerprint String
+  createdAt   DateTime @default(now())
+}
+
+model VotingResult {
+  id           String   @id @default(uuid())
+  machineId    String   @unique
+  tableNumber  Int
+  votingCenter String
+  municipality String
+  state        String
+  votes        Json
+  totalVoters  Int
+  timestamp    DateTime @default(now())
+}
+
+model Candidate {
+  id        String   @id
+  name      String
+  party     String
+  createdAt DateTime @default(now())
+}

@@ -1,0 +1,91 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: votaciones
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  localstack:
+    image: localstack/localstack:3.0.0
+    ports:
+      - "4566:4566"
+    environment:
+      - DEBUG=1
+      - DATA_DIR=/tmp/localstack/data
+    volumes:
+      - "./infra/localstack:/etc/localstack/init/ready.d"
+      - "./infra/localstack:/docker-entrypoint-initaws.d"
+      - "/var/run/docker.sock:/var/run/docker.sock"
+
+  ingestion-service:
+    build:
+      context: .
+      dockerfile: apps/ingestion-service/Dockerfile
+    ports:
+      - "3001:3001"
+    restart: on-failure
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/votaciones?schema=public
+      - REDIS_URL=redis://redis:6379
+      - SQS_ENDPOINT=http://localstack:4566
+      - QUEUE_URL=http://localstack:4566/000000000000/votes-queue
+      - AWS_REGION=us-east-1
+    depends_on:
+      - postgres
+      - redis
+      - localstack
+
+  worker-service:
+    build:
+      context: .
+      dockerfile: apps/worker-service/Dockerfile
+    restart: on-failure
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/votaciones?schema=public
+      - REDIS_URL=redis://redis:6379
+      - SQS_ENDPOINT=http://localstack:4566
+      - QUEUE_URL=http://localstack:4566/000000000000/votes-queue
+      - AWS_REGION=us-east-1
+    depends_on:
+      - postgres
+      - redis
+      - localstack
+
+  aggregator-service:
+    build:
+      context: .
+      dockerfile: apps/aggregator-service/Dockerfile
+    restart: on-failure
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - S3_ENDPOINT=http://localstack:4566
+      - BUCKET_NAME=voting-results
+      - AWS_REGION=us-east-1
+    depends_on:
+      - redis
+      - localstack
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+    ports:
+      - "8080:80"
+    restart: on-failure
+    depends_on:
+      - aggregator-service
+
+volumes:
+  postgres_data:

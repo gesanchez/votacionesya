@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "./generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Election {
+  id            String               @id @default(uuid())
+  title         String               // Ej: "Elección Presidencial 2026"
+  date          DateTime
+  isActive      Boolean              @default(false)
+  
+  // Relaciones inversas corregidas
+  results       VotingResult[]
+  transmissions TransmissionReport[]
+  candidates    Candidate[]          // Relación implícita Muchos a Muchos (M:N) con candidatos
+}
+
+model VotingMachine {
+  id            String               @id @default(uuid())
+  fingerprint   String               @unique
+  createdAt     DateTime             @default(now())
+  
+  // Relación 1:1 con la mesa
+  tableId       String               @unique
+  table         VotingTable          @relation(fields: [tableId], references: [id])
+  
+  // Relaciones inversas hacia los resultados y transmisiones
+  votingResults VotingResult[]
+  transmissions TransmissionReport[]
+}
+
+model VotingTable {
+  id             String        @id @default(uuid())
+  description    String
+  createdAt      DateTime      @default(now())
+  
+  // Relación inversa 1:1 con la máquina (Ya no se duplica el @relation aquí)
+  machine        VotingMachine? 
+  
+  votingCenterId String
+  votingCenter   VotingCenter  @relation(fields: [votingCenterId], references: [id])
+}
+
+model VotingCenter {
+  id             String             @id @default(uuid())
+  description    String             @unique
+  createdAt      DateTime           @default(now())
+  
+  votingTables   VotingTable[]
+  
+  municipalityId String
+  municipality   VotingMunicipality @relation(fields: [municipalityId], references: [id])
+}
+
+model VotingMunicipality {
+  id            String         @id @default(uuid())
+  description   String         @unique
+  createdAt     DateTime       @default(now())
+  
+  votingCenters VotingCenter[]
+  
+  votingStateId String
+  votingState   VotingState    @relation(fields: [votingStateId], references: [id])
+}
+
+model VotingState {
+  id                  String               @id @default(uuid())
+  description         String               @unique
+  createdAt           DateTime             @default(now())
+  
+  votingMunicipalities VotingMunicipality[]
+}
+
+model VotingResult {
+  id            String        @id @default(uuid())
+  timestamp     DateTime      @default(now())
+  totalVotes    Int
+  candidateId   String?       
+  candidate     Candidate?    @relation(fields: [candidateId], references: [id])
+
+  machineId     String
+  votingMachine VotingMachine @relation(fields: [machineId], references: [id])
+
+  electionId    String
+  election      Election      @relation(fields: [electionId], references: [id])
+}
+
+model TransmissionReport {
+  id              String         @id @default(uuid())
+  createdAt       DateTime       @default(now())
+  totalVoters     Int            
+  blankVotes      Int            @default(0)
+  nullVotes       Int            @default(0)
+  hashSignature   String         
+  status          String         @default("PENDING") 
+
+  machineId       String
+  votingMachine   VotingMachine  @relation(fields: [machineId], references: [id])
+  
+  electionId      String
+  election        Election       @relation(fields: [electionId], references: [id])
+
+  candidateVotes  CandidateVote[]
+
+  @@unique([machineId, electionId])
+}
+
+model CandidateVote {
+  id             String             @id @default(uuid())
+  votes          Int                
+  
+  transmissionId String
+  transmission   TransmissionReport @relation(fields: [transmissionId], references: [id], onDelete: Cascade)
+  
+  candidateId    String
+  candidate      Candidate          @relation(fields: [candidateId], references: [id])
+}
+
+model Candidate {
+  id            String          @id @default(uuid())
+  name          String
+  party         String
+  createdAt     DateTime        @default(now())
+  
+  // Relaciones inversas añadidas para cerrar todos los circuitos
+  votingResults VotingResult[]
+  candidateVotes CandidateVote[]
+  elections     Election[]      // Relación implícita Muchos a Muchos (M:N) con elecciones
+}
