@@ -54,3 +54,5 @@ export interface VotingResults {
   overall: CandidateResult[];
   byRegion: RegionResult[];
 }
+
+export * from './VotationResultEvent';

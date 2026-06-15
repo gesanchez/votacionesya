@@ -1,9 +1,9 @@
-import { VoteEvent } from '@votacionesya/types';
+import { VotingResultEvent  } from '@votacionesya/types';
 
 export interface VoteRepository {
-  saveMany(votes: VoteEvent[]): Promise<void>;
+  saveVoteResult(votes: VotingResultEvent[]): Promise<void>;
 }
 
 export interface VoteCache {
-  incrementCounts(vote: VoteEvent): Promise<void>;
+  incrementCounts(vote: VotingResultEvent): Promise<void>;
 }

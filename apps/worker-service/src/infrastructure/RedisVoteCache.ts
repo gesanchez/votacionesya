@@ -1,5 +1,5 @@
 import Redis from 'ioredis';
-import { VoteEvent } from '@votacionesya/types';
+import { VotingResultEvent } from '@votacionesya/types';
 import { VoteCache } from '../domain/Interfaces';
 
 export class RedisVoteCache implements VoteCache {
@@ -9,7 +9,7 @@ export class RedisVoteCache implements VoteCache {
     this.redis = new Redis(url);
   }
 
-  async incrementCounts(vote: VoteEvent): Promise<void> {
+  async incrementCounts(vote: VotingResultEvent): Promise<void> {
     try {
       const pipeline = this.redis.pipeline();
       pipeline.hincrby('votes:total', vote.candidateId, 1);

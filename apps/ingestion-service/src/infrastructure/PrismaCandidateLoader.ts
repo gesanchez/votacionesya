@@ -8,8 +8,7 @@ import { prisma } from '@votacionesya/database';
 export class PrismaCandidateLoader {
   private prisma = prisma;
 
-  constructor() {
-  }
+  constructor() {}
 
   async loadAllIds(): Promise<string[]> {
     const candidates = await this.prisma.candidate.findMany({

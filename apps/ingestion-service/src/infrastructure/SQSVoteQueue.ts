@@ -4,7 +4,7 @@ import {
   GetQueueUrlCommand, 
   CreateQueueCommand 
 } from '@aws-sdk/client-sqs';
-import { VotingResultEvent } from '../validations/voteResult';
+import { VotingResultEvent } from '../models/VotationResultEvent';
 import { VoteQueue } from '../domain/VoteQueue';
 
 export class SQSVoteQueue implements VoteQueue {

@@ -1,7 +1,6 @@
 import Redis from 'ioredis';
 import { CandidateStore } from '../domain/CandidateStore';
-
-const REDIS_KEY = 'candidates:valid';
+import { RepositoryContants } from '../config/RepositoryConstants';
 
 /**
  * RedisCandidateStore
@@ -29,7 +28,7 @@ export class RedisCandidateStore implements CandidateStore {
   async seed(candidateIds: string[]): Promise<void> {
     if (candidateIds.length === 0) return;
     // SADD is idempotent — safe to call on restart
-    await this.redis.sadd(REDIS_KEY, ...candidateIds);
+    await this.redis.sadd(RepositoryContants.CANDIDATES_VALID, ...candidateIds);
     console.log(`CandidateStore: seeded ${candidateIds.length} candidate(s) into Redis`);
   }
 
@@ -40,8 +39,9 @@ export class RedisCandidateStore implements CandidateStore {
 
     // Pipeline all SISMEMBER checks in a single round-trip
     const pipeline = this.redis.pipeline();
+    console.log(candidateIds)
     for (const id of candidateIds) {
-      pipeline.sismember(REDIS_KEY, id);
+      pipeline.sismember(RepositoryContants.CANDIDATES_VALID, id);
     }
 
     const results = await pipeline.exec();

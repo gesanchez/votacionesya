@@ -6,7 +6,7 @@ import { RedisVoterStore } from './infrastructure/RedisVoterStore';
 import { PrismaMachineRepository } from './infrastructure/PrismaMachineRepository';
 import { RedisCandidateStore } from './infrastructure/RedisCandidateStore';
 import { PrismaCandidateLoader } from './infrastructure/PrismaCandidateLoader';
-import { VotingResultSchema } from './validations/voteResult';
+import { VotingResultSchema } from './validations/VoteResult';
 
 dotenv.config();
 
@@ -42,7 +42,7 @@ const voteService = new VoteService(voteQueue, machineStore, machineRepo, candid
  *  4. Idempotency check (Redis)
  *  5. Enqueue to SQS
  */
-fastify.post('/submit', async (request, reply) => {
+fastify.post('/vote', async (request, reply) => {
   // Step 1: Validate request shape with Zod
   const parsed = VotingResultSchema.safeParse(request.body);
   if (!parsed.success) {

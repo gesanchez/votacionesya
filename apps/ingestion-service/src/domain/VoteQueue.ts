@@ -1,4 +1,4 @@
-import { VotingResultEvent } from '../validations/voteResult';
+import { VotingResultEvent } from '../models/VotationResultEvent';
 
 export interface VoteQueue {
   enqueue(vote: VotingResultEvent): Promise<void>;

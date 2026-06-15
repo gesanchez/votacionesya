@@ -1,5 +1,6 @@
 import Redis from 'ioredis';
 import { VoterStore } from '../domain/VoterStore';
+import { RepositoryContants } from '../config/RepositoryConstants';
 
 export class RedisVoterStore implements VoterStore {
   private redis: Redis;
@@ -15,6 +16,6 @@ export class RedisVoterStore implements VoterStore {
 
   async markAsVoted(voterId: string): Promise<void> {
     // Set with TTL (e.g., 24 hours to cover the voting period)
-    await this.redis.set(`voted:${voterId}`, '1', 'EX', 86400);
+    await this.redis.set(`${RepositoryContants.MACHINE_VOTED}:${voterId}`, '1', 'EX', 86400);
   }
 }
