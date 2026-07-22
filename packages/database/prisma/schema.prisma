@@ -87,6 +87,7 @@ model VotingResult {
 
   electionId    String
   election      Election      @relation(fields: [electionId], references: [id])
+  @@unique([electionId, machineId, candidateId], name: "unique_vote_per_candidate_machine_election")
 }
 
 model TransmissionReport {

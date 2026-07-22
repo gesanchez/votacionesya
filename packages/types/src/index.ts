@@ -56,3 +56,5 @@ export interface VotingResults {
 }
 
 export * from './VotationResultEvent';
+export * from './logger';
+export * from './cache';
