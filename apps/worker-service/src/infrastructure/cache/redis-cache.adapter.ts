@@ -9,6 +9,14 @@ class RedisPipelineAdapter implements ICachePipeline {
   constructor() {
     this.internalPipeline = redis.multi();
   }
+  sadd(key: string, ...members: string[]): ICachePipeline {
+    this.internalPipeline.sadd(key, ...members);
+    return this;
+  }
+  smembers(key: string): ICachePipeline {
+    this.internalPipeline.smembers(key);
+    return this;
+  }
   incrBy(key: string, value: number): ICachePipeline {
     this.internalPipeline.incrby(key, value);
     return this;
@@ -36,6 +44,9 @@ class RedisPipelineAdapter implements ICachePipeline {
 
 
 export class RedisCacheAdapter implements ICacheClient {
+  async sadd(key: string, ...members: string[]): Promise<number> {
+    return redis.sadd(key, ...members);
+  }
   async incrBy(key: string, value: number): Promise<number> {
     return redis.incrby(key, value);
   }
@@ -52,6 +63,10 @@ export class RedisCacheAdapter implements ICacheClient {
 
   async delete(key: string): Promise<void> {
     await redis.del(key);
+  }
+
+  async smembers(key: string): Promise<string[]> {
+    return redis.smembers(key);
   }
 
   pipeline(): ICachePipeline {

@@ -1,5 +1,11 @@
-import { Candidate } from '@prisma/client';
+import { Candidate } from '@votacionesya/types';
+
+export interface CandidateValidation {
+  valid: boolean;
+  unknown: string[];
+}
 
 export interface CandidateRepository {
-  getAllElectionActive(): Promise<Candidate[]>;
+  getAllByElectionActive(): Promise<Candidate[]>;
+  areValidAll(candidateIds: string[]): Promise<CandidateValidation>;
 }
