@@ -13,11 +13,11 @@ export class CandidateCacheRepository implements CandidateRepository {
 
   async getAllByElectionActive(): Promise<Candidate[]> {
     const cacheCandidates = await this.cache.smembers(CacheKeys.CANDIDATES_VALID);
-    if (cacheCandidates) {
+    if (cacheCandidates.length > 0) {
       return cacheCandidates.map((str) => JSON.parse(str) as Candidate);
     }
 
-    const candidates = await this.db.getAllByElectionActive();                                                                                                                       
+    const candidates = await this.db.getAllByElectionActive();                                                                                                                   
     await this.cache.sadd(CacheKeys.CANDIDATES_VALID, ...candidates.map(c => JSON.stringify(c)));                                                                                                                                                                                                 
     return candidates;
   }

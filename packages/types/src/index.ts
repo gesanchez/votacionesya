@@ -59,3 +59,4 @@ export * from './VotationResultEvent';
 export * from './logger';
 export * from './cache';
 export * from './candidate';
+export * from './messaging';
