@@ -1,96 +1,85 @@
-# Hexagonal Architecture (Ports and Adapters) in `worker-service`
+# Hexagonal Architecture in `worker-service`
 
-This repository follows **Hexagonal Architecture** (also known as Ports and Adapters) combined with **Package-by-Feature** organization. The main goal of this architecture is to separate the core business logic from external concerns (like databases, message queues, and caches). This ensures the application is highly testable, maintainable, and loosely coupled.
+This repository follows a blend of **Hexagonal Architecture (Ports and Adapters)** and **Package-by-Feature (Vertical Slicing)**. The architecture separates the core business logic from the HTTP/SQS delivery mechanisms and generic infrastructure clients, while keeping feature-specific database adapters highly cohesive.
 
-## 🏛 The Core Rule: Dependency Inversion
-The most important rule in this architecture is the **Dependency Rule**: *Outer layers can depend on inner layers, but inner layers must NEVER depend on outer layers.*
-
-- **Domain** knows nothing about **Infrastructure**.
-- **Infrastructure** knows about **Domain**.
-- **Dependencies** point inwards.
+## 🏛 The Core Philosophy
+1. **Dependency Inversion:** Outer layers (SQS Consumers, entry points) depend on the Domain Services.
+2. **Feature Cohesion:** If an adapter (like a Prisma repository) is exclusively used by one feature, it lives inside that feature's folder for maximum cohesion.
+3. **Generic Infrastructure:** Reusable infrastructure clients (like Redis connections or Logging) live in the `infrastructure/` folder.
 
 ---
 
-## 📂 Folder Structure & Where to Put Files
+## 📂 Actual Folder Structure
 
-A clean directory structure is essential for Hexagonal Architecture. This project uses **Package-by-Feature** (or Module-driven design) inside the Domain. Instead of grouping files by type (e.g., a huge `ports` folder), files are grouped by the feature they belong to (e.g., `votes`). This is highly recommended because it keeps related concepts tightly cohesive!
-
-Here is how files should be organized:
+Here is the exact layout of the `worker-service` as it currently stands:
 
 ```text
 src/
-├── domain/                  # The absolute core. NO external libraries allowed here (no SQS, Prisma, Express, etc.)
-│   ├── votes/               # FEATURE: Votes. All vote-related domain logic lives here!
-│   │   ├── vote.service.ts        # Domain Service: Orchestrates business logic
-│   │   ├── vote.repository.ts     # The "Port" (Interface): "I need something to save votes"
-│   │   └── vote.cache.ts          # Decorator: Implements the Port to add caching
-│   │
-│   └── candidates/          # FEATURE: Candidates. All candidate-related domain logic.
-│       ├── candidate.service.ts
-│       └── candidate.repository.ts
+├── domain/                  # Organized strictly by Feature (Vertical Slicing)
+│   └── votes/               # FEATURE: Votes
+│       ├── vote.service.ts        # Domain Service: Business logic for processing votes
+│       ├── vote.repository.ts     # The "Port" (Interface): Defines what the service needs to save votes
+│       ├── vote.cache.ts          # Decorator: Orchestrates caching (Wraps the DB call)
+│       └── vote.prisma.ts         # Driven Adapter: Implements the Port using @prisma/client
 │
-├── infrastructure/          # The implementations of your Domain Ports. External libraries GO HERE.
-│   ├── database/            # Things talking to your DB
-│   │   └── PrismaVoteRepository.ts  # Implements vote.repository.ts using @prisma/client
-│   ├── cache/               # Things talking to Redis/Memcached
-│   │   └── RedisVoteCache.ts        # Implements Cache interfaces using ioredis
-│   └── external-apis/       # If you need to call another microservice
-│       └── UserServiceClient.ts     # Implements a port using axios/fetch
+├── infrastructure/          # Generic, reusable technical implementations (Adapters)
+│   ├── cache/               
+│   │   └── redis-cache.adapter.ts   # Implements generic ICacheClient using ioredis
+│   └── logging/             
+│       └── pino-logger.adapter.ts   # Implements generic ILogger using Pino
 │
-├── workers/                 # (Or 'entrypoints' / 'presentation'). How the outside world talks to your app.
-│   ├── transmission.consumer.ts     # Listens to SQS and calls Domain Services (Driving Adapter)
-│   └── cron.jobs.ts                 # Triggers based on time and calls Domain Services
+├── workers/                 # Driving Adapters (How the outside world triggers the app)
+│   └── transmission.consumer.ts     # Listens to SQS, defines the 'ack' callback, and calls VoteService
 │
-├── config/                  # Configuration files and connections
-│   ├── sqs.ts                       # AWS SQS client initialization
-│   └── env.ts                       # Environment variable parsing
+├── config/                  # Configuration & external connections
+│   ├── sqs.ts                       # AWS SQS initialization
+│   ├── redis.ts                     # Redis connection logic
+│   └── prisma.ts                    # Prisma client initialization
 │
-└── container.ts             # Dependency Injection: Where Infrastructure is wired into Domain
+├── container.ts             # Dependency Injection: Wires the Infrastructure Adapters into the Domain
+└── index.ts                 # Entrypoint: Loads dotenv, initializes container, and starts the worker
 ```
 
-### 📝 Practical Examples: Where does my file go?
+### 📝 Key Architectural Choices Made Here
 
-1. **I want to add an AWS S3 uploader to save backup receipts.**
-   - **Step 1:** Create `receipt.repository.ts` (Interface / Port) inside a domain feature folder, e.g., `src/domain/receipts/`.
-   - **Step 2:** Create `S3ReceiptRepository.ts` (Class implementing the port using AWS SDK) inside `src/infrastructure/storage/`.
-   - **Step 3:** Pass `S3ReceiptRepository` into your Domain Service in `container.ts`.
-
-2. **I want to add a REST API endpoint to trigger a manual sync.**
-   - You are creating a *new entry point* to the application.
-   - Create `sync.controller.ts` inside a new folder like `src/http/` or `src/entrypoints/`. This controller will parse the HTTP request and call your Domain Service.
-
-3. **I need to format the vote data before it goes into the database.**
-   - This is **business logic**.
-   - It belongs in `src/domain/votes/vote.service.ts` (or a dedicated domain utility), *before* calling the repository.
+1. **Feature-Slicing the Prisma Adapter:** You chose to put `vote.prisma.ts` inside `domain/votes/`. While a "purist" might put it in `infrastructure/`, keeping it inside the feature folder is a fantastic, pragmatic choice. It ensures that if a developer needs to modify how a "Vote" is saved, they only have to open one folder. 
+2. **Generic Cache Adapter:** Notice that `redis-cache.adapter.ts` is in `infrastructure/`. Why? Because it just implements `ICacheClient`. It doesn't know anything about "Votes". It is purely generic technical infrastructure.
+3. **The Decorator Pattern:** `vote.cache.ts` acts as a middleman. It implements `VoteRepository` but accepts both the DB Repo and the `ICacheClient`. It guarantees that Redis is only updated if the Prisma transaction succeeds.
 
 ---
 
-## 🔄 How a Request Flows
+## 🔄 How a Request Flows (Sequence Diagram)
 
-Let's look at the flow of a single SQS message through the Hexagon:
+Here is the exact flow of a single SQS message passing through your current architecture:
 
 ```mermaid
 sequenceDiagram
     participant SQS as AWS SQS (Outside)
-    participant Consumer as transmission.consumer (Driving Adapter)
-    participant Service as VoteService (Domain)
-    participant CacheRepo as VoteCacheRepository (Decorator)
-    participant DBRepo as PrismaVoteRepository (Driven Adapter)
+    participant Consumer as transmission.consumer (workers/)
+    participant Service as VoteService (domain/votes/)
+    participant CacheDecorator as VoteCache (domain/votes/)
+    participant DBRepo as VotePrisma (domain/votes/)
     participant DB as Postgres DB (Outside)
+    participant RedisAdapter as RedisCacheAdapter (infrastructure/cache/)
+    participant Redis as Redis Server (Outside)
     
     SQS->>Consumer: 1. Polls message from Queue
     Consumer->>Consumer: 2. Parses JSON
-    Consumer->>Service: 3. Calls processVote(payload, ack)
-    Service->>CacheRepo: 4. Flushes batch via saveVoteResult()
-    CacheRepo->>DBRepo: 5. Calls DB Repo (Prisma)
+    Consumer->>Service: 3. Calls processVote(payload, ackCallback)
+    Service->>CacheDecorator: 4. Flushes batch via saveVoteResult()
+    CacheDecorator->>DBRepo: 5. Delegates save to Prisma adapter
     DBRepo->>DB: 6. Executes SQL Transaction
     DB-->>DBRepo: 7. Success
-    CacheRepo->>CacheRepo: 8. Saves to Redis (savingTotalVotes)
-    Service->>Consumer: 9. Executes injected ack() callback
-    Consumer->>SQS: 10. Deletes message from Queue
+    DBRepo-->>CacheDecorator: 8. Return
+    CacheDecorator->>RedisAdapter: 9. Calls this.cache.set() (via ICacheClient)
+    RedisAdapter->>Redis: 10. Updates Redis cache
+    Redis-->>RedisAdapter: 11. Success
+    CacheDecorator-->>Service: 12. Return
+    Service->>Consumer: 13. Executes injected ackCallback()
+    Consumer->>SQS: 14. Deletes message from Queue
 ```
 
 ## ✅ Benefits Achieved
-1. **Testability:** You can easily unit test `VoteService` by passing mock repositories (implementing `VoteRepository`) and mock `ack` callbacks. No need to spin up PostgreSQL or AWS localstack!
-2. **Flexibility:** If you decide to switch from Prisma to TypeORM, or from SQS to RabbitMQ, you only change the adapters. The Domain layer (`VoteService`) remains completely untouched.
-3. **Safety:** Because the cache logic (`vote.cache.ts`) wraps the DB logic using a Decorator pattern, the Domain layer stays clean and the cache is guaranteed to only update when the DB transaction succeeds.
+1. **Safety from Data Loss:** Because the consumer passes an `ackCallback` that is only executed after the DB succeeds, SQS messages are never deleted prematurely.
+2. **Safety from Cache Desync:** Because `vote.cache.ts` relies on the `await` of the DB call, the cache is strictly updated *only* when the DB confirms the save.
+3. **High Cohesion:** Everything required to understand how a Vote is processed and saved is located in a single `domain/votes/` directory.
