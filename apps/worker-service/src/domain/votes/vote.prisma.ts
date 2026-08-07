@@ -12,7 +12,7 @@ export class VotePrismaRepository implements VoteRepository {
     const operations = votes.map((vote) =>
       this.db.transmissionReport.create({
         data: {
-          hashSignature: "asd",
+          hashSignature: vote.hashSignature,
           votingMachine: {
             connect: {
               id: vote.machineId,

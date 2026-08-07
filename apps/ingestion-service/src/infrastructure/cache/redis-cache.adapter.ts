@@ -27,7 +27,7 @@ class RedisPipelineAdapter implements ICachePipeline {
   }
 
   set(key: string, value: string, ttlSeconds: number): ICachePipeline {
-    this.internalPipeline.set(key, value, { EX: ttlSeconds });
+    this.internalPipeline.set(key, value, 'EX', ttlSeconds);
     return this; // Allows method chaining (.set().delete())
   }
 
@@ -58,7 +58,7 @@ export class RedisCacheAdapter implements ICacheClient {
   }
 
   async set(key: string, value: string, ttlSeconds: number): Promise<void> {
-    await redis.set(key, value, { EX: ttlSeconds });
+    await redis.set(key, value, 'EX', ttlSeconds);
   }
 
   async delete(key: string): Promise<void> {

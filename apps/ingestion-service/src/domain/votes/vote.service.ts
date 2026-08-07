@@ -16,7 +16,7 @@ export class VoteService implements VoteRepository {
 
   async processResult(payload: VotingResultEvent): Promise<void> {
     // 1. Validate the machine fingerprint against the database
-    const isValid = await this.machineRepository.isValidMachine(payload.machineId, payload.hashSignature);
+    const isValid = await this.machineRepository.isValidMachine(payload.machineId, payload.fingerprint);
     if (!isValid) {
       throw new Error('INVALID_MACHINE');
     }
@@ -50,6 +50,7 @@ export class VoteService implements VoteRepository {
         votes: vote.votes,
       })),
       timestamp: new Date().toISOString(),
+      fingerprint: payload.fingerprint,
     };
 
     // 5. Mark as submitted before sending to prevent duplicates on retries

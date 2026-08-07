@@ -12,4 +12,5 @@ export interface VotingResultEvent {
     votes: number;
   }>;
   timestamp: string;
+  fingerprint: string;
 }

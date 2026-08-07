@@ -23,7 +23,16 @@ export class MachineCacheRepository implements IMachineCacheRepository {
       return true;
     }
 
-    return this.db.isValidMachine(machineId, fingerprint);
+    const result = await this.db.isValidMachine(machineId, fingerprint);
+    // Updating cache
+    if (result) {
+      await this.cache.set(
+        `${CacheKeys.MACHINES_VALID}:${machineId}`,
+        fingerprint,
+        86400,
+      );
+    }
+    return result;
   }
 
   async hasVoted(machineId: string): Promise<boolean> {
